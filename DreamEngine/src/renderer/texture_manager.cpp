@@ -1,55 +1,67 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
-#include <renderer/texture2d.hpp>
+#include <assert.h>
+#include <renderer/texture_manager.hpp>
 
-Texture_Manager::Texture_Manager(const std::string& path)
+TextureManager::TextureManager()
 {
+	// White Handle (index 0) creation.
+	uint8_t white[4] = { 255, 255, 255, 255 };
+	create(1, 1, white);
+}
+
+TextureManager::~TextureManager()
+{
+	for (const TextureData& tex : m_textures)
+	{
+		if (tex.id)
+			glDeleteTextures(1, &tex.id);
+	}
+}
+
+TexHandle TextureManager::load(const std::string& path)
+{
+	// Already loaded? Then return the same handle.
+	auto it = m_path_to_handle.find(path);
+	if (it != m_path_to_handle.end())
+		return it->second;
+
 	stbi_set_flip_vertically_on_load(true);  // OpenGL UV origin is bottom-left
 
 	int w, h, channels;
-	uint8_t* data = stbi_load(path.c_str(), &w, &h, &channels, 4); // force RGBA
-	if (!data) return;
+	uint8_t* data = stbi_load(path.c_str(), &w, &h, &channels, 4);
+	if (!data)
+		// TODO: Log "failed to texture:" + path.
+		return WHITE;
 
-	m_width = w;
-	m_height = h;
-	create(data, GL_RGBA);
+	TexHandle handle = create(static_cast<unsigned int>(w), static_cast<unsigned int>(h), data);
 	stbi_image_free(data);
+
+	m_path_to_handle[path] = handle;
+	return handle;
 }
 
-Texture_Manager::Texture_Manager(unsigned int width, unsigned int height, uint8_t* rgba_pixels)
-	: m_width(width), m_height(height)
+TexHandle TextureManager::create(unsigned int w, unsigned int h, const uint8_t* rgba)
 {
-	create(rgba_pixels, GL_RGBA);
+	TextureData tex;
+	tex.id = upload(w, h, rgba);
+	tex.width = w;
+	tex.height = h;
+	m_textures.push_back(tex);
+	return static_cast<TexHandle>(m_textures.size() - 1);
 }
 
-Texture_Manager::~Texture_Manager()
+const TextureData& TextureManager::get(TexHandle handle) const
 {
-	if (m_tid)
-		glDeleteTextures(1, &m_tid);
+	assert(handle < m_textures.size() && "Invalid texture handle.");
+	return m_textures[handle];
 }
 
-Texture_Manager::Texture_Manager(Texture2D&& other) noexcept
-	: m_tid(other.m_tid) /* + width/height/channels if you store them */
+unsigned int TextureManager::upload(unsigned int width, unsigned int height, const uint8_t* rgba)
 {
-	other.m_tid = 0;
-}
-
-Texture_Manager& Texture_Manager::operator=(Texture2D&& other) noexcept
-{
-	if (this != &other)
-	{
-		if (m_tid)
-			glDeleteTextures(1, &m_tid);
-		m_tid = other.m_tid;
-		other.m_tid = 0;
-	}
-	return *this;
-}
-
-void Texture_Manager::create(const uint8_t* pixels, GLenum format)
-{
-	glGenTextures(1, &m_tid);
-	glBindTexture(GL_TEXTURE_2D, m_tid);
+	unsigned int id = 0;
+	glGenTextures(1, &id);
+	glBindTexture(GL_TEXTURE_2D, id);
 
 	// Pixel-art games: no blurring when scaling
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
@@ -59,22 +71,9 @@ void Texture_Manager::create(const uint8_t* pixels, GLenum format)
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, m_width, m_height, 0, format, GL_UNSIGNED_BYTE, pixels);
-}
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0,
+		GL_RGBA, GL_UNSIGNED_BYTE, rgba);
 
-void Texture_Manager::upload_sub_region(int x, int y, int w, int h, const uint8_t* pixels) const
-{
-	glBindTexture(GL_TEXTURE_2D, m_tid);
-	glTexSubImage2D(GL_TEXTURE_2D, 0, x, y, w, h, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
-}
-
-void Texture_Manager::bind(unsigned int slot)
-{
-	glActiveTexture(GL_TEXTURE0 + slot);
-	glBindTexture(GL_TEXTURE_2D, m_tid);
-}
-
-void Texture_Manager::unbind()
-{
 	glBindTexture(GL_TEXTURE_2D, 0);
+	return id;
 }
