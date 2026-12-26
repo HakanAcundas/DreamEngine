@@ -15,6 +15,24 @@ namespace dream { namespace buffer {
 		glBufferData(GL_ARRAY_BUFFER, size_bytes, data, GL_STATIC_DRAW);
 	}
 
+	VertexBuffer::VertexBuffer(VertexBuffer&& other) noexcept
+		: m_vbo(other.m_vbo)
+	{
+		other.m_vbo = 0;
+	}
+
+	VertexBuffer& VertexBuffer::operator=(VertexBuffer&& other) noexcept
+	{
+		if (this != &other)
+		{
+			if (m_vbo)
+				glDeleteBuffers(1, &m_vbo);
+			m_vbo = other.m_vbo;
+			other.m_vbo = 0;
+		}
+		return *this;
+	}
+
 	VertexBuffer::~VertexBuffer()
 	{
 		if (m_vbo)

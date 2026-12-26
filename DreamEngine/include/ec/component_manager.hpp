@@ -14,7 +14,7 @@ public:
 	template<typename T>
 	void register_component()
 	{
-		std::type_index typeName = typeid(T);
+		std::type_index type_name = typeid(T);
 		assert(m_component_types.find(type_name) == m_component_types.end() && "Registering component type more than once.");
 
 		m_component_types.insert({ type_name, m_next_component_type });
@@ -26,7 +26,7 @@ public:
 	template<typename T>
 	ComponentType get_component_type()
 	{
-		std::type_index typeName = typeid(T);
+		std::type_index type_name = typeid(T);
 		assert(m_component_types.find(type_name) != m_component_types.end() && "Component not registered before use.");
 		return m_component_types[type_name];
 	}
@@ -68,10 +68,10 @@ private:
 	template<typename T>
 	std::shared_ptr<ComponentArray<T>> get_component_array()
 	{
-		std::type_index typeName = typeid(T);
+		std::type_index type_name = typeid(T);
 
-		assert(m_component_types.find(typeName) != m_component_types.end() && "Component not registered before use.");
+		assert(m_component_types.find(type_name) != m_component_types.end() && "Component not registered before use.");
 
-		return std::static_pointer_cast<ComponentArray<T>>(m_component_arrays[typeName]);
+		return std::static_pointer_cast<ComponentArray<T>>(m_component_arrays[type_name]);
 	}
 };

@@ -30,6 +30,7 @@ namespace dream
 
 		inline static Application& get_application() { return *s_application; }
 		inline Window& get_window() { return *m_window; }
+		inline TextureManager& get_texture_manager() { return *m_textures; }
 		inline Renderer2D& get_renderer() { return *m_renderer; }
 		inline ECManager& get_ecs_manager() { return *m_ecm; }
 		inline PhysicsEngine2D& get_physic_engine() { return *m_physics_engine; }
@@ -42,6 +43,7 @@ namespace dream
 		bool m_running = true;
 		float m_last_frame = 0.0f;
 		std::unique_ptr<Window> m_window;
+		std::unique_ptr<TextureManager> m_textures;
 		std::unique_ptr<Renderer2D> m_renderer;
 		std::unique_ptr<ECManager> m_ecm;
 		std::unique_ptr<PhysicsEngine2D> m_physics_engine;

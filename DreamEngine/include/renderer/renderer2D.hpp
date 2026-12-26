@@ -25,6 +25,8 @@ namespace dream { namespace graphics {
 		glm::vec4 color;    // 16 bytes — tint (1,1,1,1 = no tint)
 	};
 
+	static_assert(sizeof(Vertex) == 36, "Vertex layout changed: update set_sprite_layout");
+	
 	// Sprite descriptor
 	struct SpriteQuad
 	{

@@ -55,9 +55,9 @@ GameLayer::GameLayer(
 	// Question: TextureManager ? handle-path(+1) : path-handle.
 	
 	// TextureManager.create(path); --> returns a handle;
-	ecm.add_component(player, Texture2D{
-			.handle // <-- Feed the returned handle to here
-		});
+	//ecm.add_component(player, Texture2D{
+	//		.handle // <-- Feed the returned handle to here
+	//	});
 
 	glm::vec2 gravity = glm::vec2(0.0f, 1.0f);
 	m_physics_engine2D.apply_force(gravity, player);
