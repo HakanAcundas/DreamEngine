@@ -2,7 +2,8 @@
 #include "utils/file_utils.hpp"
 
 namespace dream { namespace graphics {
-  Renderer2D::Renderer2D()
+  Renderer2D::Renderer2D(TextureManager& textures)
+    :m_textures(textures)
   {
     m_vertex_staging.resize(MAX_VERTICES);
 
@@ -25,10 +26,6 @@ namespace dream { namespace graphics {
     m_shader.set_int_array("u_textures", samplers, MAX_TEXTURES);
     m_shader.unbind();
 
-    // Slot 0 is always a white pixel.
-    uint8_t white[4] = { 255, 255, 255, 255 };
-    m_white_texture = std::make_shared<Texture2D>(1, 1, white);
-
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
   }
@@ -48,23 +45,23 @@ namespace dream { namespace graphics {
     flush();
   }
 
-  void Renderer2D::draw_sprite(glm::vec2& position, glm::vec2& size, std::shared_ptr<Texture2D> texture, float rotation, const glm::vec4& color, const glm::vec4& uv_rect)
+  void Renderer2D::draw_sprite(glm::vec2& position, glm::vec2& size, TexHandle handle, float rotation, const glm::vec4& color, const glm::vec4& uv_rect)
   {
     if (m_quad_count >= MAX_QUADS)
       flush_and_begin();
 
-    float tex_idx = get_or_bind_texture(texture);
+    float tex_idx = get_or_bind_texture(handle);
     push_quad(position, size, rotation, color, uv_rect, tex_idx);
   }
 
   void Renderer2D::draw_rect(glm::vec2& position, glm::vec2& size, glm::vec4& color, float rotation)
   {
-    draw_sprite(position, size, m_white_texture, rotation, color, { 0,0,1,1 });
+    draw_sprite(position, size, TextureManager::WHITE, rotation, color, { 0,0,1,1 });
   }
 
   void Renderer2D::draw_rect(glm::vec2&& position, glm::vec2&& size, glm::vec4&& color, float rotation)
   {
-    draw_sprite(position, size, m_white_texture, rotation, color, { 0,0,1,1 });
+    draw_sprite(position, size, TextureManager::WHITE, rotation, color, { 0,0,1,1 });
   }
 
   void Renderer2D::begin_batch()
@@ -87,10 +84,11 @@ namespace dream { namespace graphics {
     m_vbo.bind();
     m_vbo.upload_sub(m_vertex_staging.data(), data_size);
 
-    // Bind all textures used this batch, slot 0 always white
-    m_white_texture->bind(0);
-    for (unsigned int i = 1; i < m_texture_slot_idx; i++)
-      m_texture_slots[i]->bind(i);
+    for (unsigned int i = 0; i < m_texture_slot_idx; i++)
+    {
+      glActiveTexture(GL_TEXTURE0 + i);
+      glBindTexture(GL_TEXTURE_2D, m_textures.get(m_texture_slots[i]).id);
+    }
 
     // One draw call for the entire batch
     m_shader.bind();
@@ -159,22 +157,22 @@ namespace dream { namespace graphics {
   // If yes, return its slot index.
   // If no, assign it the next free slot, return that index.
   // If all 32 slots full, flush first, then assign slot 1.
-  float Renderer2D::get_or_bind_texture(std::shared_ptr<Texture2D> tex)
+  float Renderer2D::get_or_bind_texture(TexHandle handle)
   {
     // if texture is null, use white (slot 0)
-    if (!tex)
+    if (handle == TextureManager::WHITE)
       return 0.0f;
 
     for (unsigned int i = 1; i < m_texture_slot_idx; ++i)
     {
-      if (m_texture_slots[i]->get_tid() == tex->get_tid())
+      if (m_texture_slots[i] == handle)
         return static_cast<float>(i);
     }
 
     if (m_texture_slot_idx >= MAX_TEXTURES)
       flush_and_begin();
 
-    m_texture_slots[m_texture_slot_idx] = tex;
+    m_texture_slots[m_texture_slot_idx] = handle;
     return static_cast<float>(m_texture_slot_idx++);
   }
 }}

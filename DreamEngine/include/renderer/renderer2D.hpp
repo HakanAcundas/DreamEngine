@@ -4,7 +4,7 @@
 #include <buffers/vertex_buffer.hpp>
 #include <buffers/index_buffer.hpp>
 #include <renderer/shader.hpp>
-#include <renderer/texture2d.hpp>
+#include <renderer/texture_manager.hpp>
 #include <glm/glm.hpp>
 #include <cstddef>
 #include <memory>
@@ -51,10 +51,10 @@ namespace dream { namespace graphics {
 		static constexpr unsigned int MAX_INDICES = MAX_QUADS * 6;
 		static constexpr unsigned int MAX_TEXTURES = 32;  // OpenGL guarantees >= 32 slots
 
-		Renderer2D();
+		explicit Renderer2D(TextureManager& textures);
 		void begin_scene(const SceneData& scene);
 		void end_scene();
-		void draw_sprite(glm::vec2& position, glm::vec2& size, std::shared_ptr<Texture2D> texture, float rotation = 0.0f, const glm::vec4& color = { 1,1,1,1 }, const glm::vec4& uv_rect = { 0,0,1,1 });
+		void draw_sprite(glm::vec2& position, glm::vec2& size, TexHandle handle, float rotation = 0.0f, const glm::vec4& color = { 1,1,1,1 }, const glm::vec4& uv_rect = { 0,0,1,1 });
 		void draw_rect(glm::vec2& position, glm::vec2& size, glm::vec4& color, float rotation = 0.0f);
 		void draw_rect(glm::vec2&& position, glm::vec2&& size, glm::vec4&& color, float rotation = 0.0f);
 		
@@ -80,20 +80,20 @@ namespace dream { namespace graphics {
 		void flush();
 		void flush_and_begin();
 		void push_quad(glm::vec2& center, glm::vec2& size, float rotation, const glm::vec4& color, const glm::vec4& uv, float tex_idx);
-		float get_or_bind_texture(std::shared_ptr<Texture2D> tex);
+		float get_or_bind_texture(TexHandle handle);
 
 		VertexArray m_vao;
 		VertexBuffer m_vbo;
 		IndexBuffer m_ibo;
 		Shader m_shader;
-		std::shared_ptr<Texture2D> m_white_texture;
+		TextureManager& m_textures;
 
 		// CPU staging buffer — we write here, then upload once per flush
 		std::vector<Vertex> m_vertex_staging;
 		Vertex* m_vertex_write_ptr = nullptr;
 
 		// Texture slot tracking
-		std::array<std::shared_ptr<Texture2D>, MAX_TEXTURES> m_texture_slots = {};
+		std::array<TexHandle, MAX_TEXTURES> m_texture_slots = {};
 		uint32_t m_texture_slot_idx = 1;  // 0 = white, 1..31 = user textures
 
 		uint32_t  m_quad_count = 0;
