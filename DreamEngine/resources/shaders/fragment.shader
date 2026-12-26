@@ -62,7 +62,7 @@ void main()
   }
   else
   {
-    int textureID = int(fs_in.tid - 0.5);
+    int textureID = int(fs_in.tid + 0.5);
     vec4 sampled = sampleSlot(textureID, fs_in.uv);
     
     if (fs_in.color.a == 0.0)

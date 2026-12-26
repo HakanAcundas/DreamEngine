@@ -14,7 +14,7 @@ Entity EntityManager::create_entity()
 	assert(m_living_entity_count < MAX_ENTITIES && "Too many entities in existence.");
 
 	Entity id = m_avaible_entities.front();
-	m_avaible_entities.push(id);
+	m_avaible_entities.pop();
 	m_living_entity_count++;
 
 	return id;

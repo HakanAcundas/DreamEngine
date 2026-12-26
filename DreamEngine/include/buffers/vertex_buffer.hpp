@@ -11,6 +11,13 @@ namespace dream { namespace buffer {
 		VertexBuffer(size_t size_bytes);
 		// Static Buffer
 		VertexBuffer(void* data, size_t size_bytes);
+
+		VertexBuffer(const VertexBuffer&) = delete;
+		VertexBuffer& operator=(const VertexBuffer&) = delete;
+
+		VertexBuffer(VertexBuffer&& other) noexcept;
+		VertexBuffer& operator=(VertexBuffer&& other) noexcept;
+
 		~VertexBuffer();
 
 		void bind();

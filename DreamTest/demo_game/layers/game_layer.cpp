@@ -4,6 +4,7 @@
 #include <renderer/renderer2D.hpp>
 #include <ec/components/transform.hpp>
 #include <ec/components/rigid_body.hpp>
+#include <ec/components/sprite.hpp>
 #include "game_layer.hpp"
 #include <utils/metric_utils.hpp>
 
@@ -12,11 +13,13 @@ using namespace graphics;
 
 GameLayer::GameLayer(
 	Renderer2D& renderer,
+	TextureManager& textures,
 	ECManager& ecm,
 	PhysicsEngine2D& physics_engine,
 	EventDispatcher& event_dispatcher)
 	: Layer("GameLayer"),
 		m_renderer(renderer),
+	m_textures(textures),
 		m_ecm(ecm),
 		m_event_dispatcher(event_dispatcher),
 		m_physics_engine2D(physics_engine)
@@ -26,6 +29,7 @@ GameLayer::GameLayer(
 
 	ecm.register_component<Transform>();
 	ecm.register_component<RigidBody>();
+	ecm.register_component<Sprite>();
 
 	std::default_random_engine generator;
 	std::uniform_real_distribution<float> randPosition(-100.0f, 100.0f);
@@ -38,7 +42,7 @@ GameLayer::GameLayer(
 
 	player = ecm.create_entity();
 	ecm.add_component(player, Transform{
-			.position = glm::vec3(randPosition(generator), randPosition(generator), randPosition(generator)),
+			.position = glm::vec3(8.0f, 4.5f, 0.0f),
 			.rotation = glm::vec3(randRotation(generator), randRotation(generator), randRotation(generator)),
 			.scale = glm::vec3(scale, scale, scale)
 		});
@@ -46,17 +50,11 @@ GameLayer::GameLayer(
 			.velocity = glm::vec2(0),
 			.mass = 1.0f,
 		});
+	TexHandle player_text = textures.load("assets/Background/Blue.png");
+	ecm.add_component(player, Sprite{ .handle = player_text });
 
-	glm::vec2 gravity = glm::vec2(0.0f, 1.0f);
+	glm::vec2 gravity = glm::vec2(0.0f, -1.0f);
 	m_physics_engine2D.apply_force(gravity, player);
-}
-
-GameLayer::~GameLayer()
-{
-	for (int i = 0; i < m_entities.size(); i++)
-	{
-		delete & m_entities[i];
-	}
 }
 
 void GameLayer::on_update()
@@ -64,11 +62,21 @@ void GameLayer::on_update()
 	glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 	m_renderer.begin_scene({ m_camera.get_projection_view_mat(), m_light_pos });
 	m_camera.on_update();
+
+	// DRAW OBJECTS START
 	//m_renderer.draw_label("Hello World!", glm::vec2(4.5f, 8.0f), 0.025f, "assets/Fonts/Arial.ttf", glm::vec4(1.0f, 1.0f, 0.5f, 0.0f));
 	m_renderer.draw_rect(glm::vec2(2, 2), glm::vec2(2.0f, 2.0), glm::vec4(1, 1, 1, 1));
+
+	Transform& t = m_ecm.get_component<Transform>(player);
+	Sprite& tex = m_ecm.get_component<Sprite>(player);
+
+	glm::vec2 pos = { t.position.x, t.position.y };
+	glm::vec2 size = { t.scale.x, t.scale.y };
+	m_renderer.draw_sprite(pos, size, tex.handle, 0.0f, { 1,1,1,1 }, tex.uv_rect);
+	// DRAW OBJECTS END
+
 	m_renderer.end_scene();
 	m_physics_engine2D.update(player);
-	Transform t = m_ecm.get_component<Transform>(player);
 }
 
 bool GameLayer::on_mouse_moved()

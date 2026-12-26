@@ -67,5 +67,5 @@ private:
 	std::array<T, MAX_ENTITIES> m_component_array;
 	std::unordered_map<Entity, size_t> m_entity_to_index_map;
 	std::unordered_map<size_t, Entity> m_index_to_entity_map;
-	size_t m_size;
+	size_t m_size = 0;
 };

@@ -15,7 +15,8 @@ namespace dream
 		{
 			this->on_event(e);
 		});
-		m_renderer = std::make_unique<Renderer2D>();
+		m_textures = std::make_unique<TextureManager>();
+		m_renderer = std::make_unique<Renderer2D>(*m_textures);
 		m_dispatcher = std::make_unique<EventDispatcher>();
 		m_ecm = std::make_unique<ECManager>();
 		m_physics_engine = std::make_unique<PhysicsEngine2D>(*m_ecm);
