@@ -13,11 +13,13 @@ using namespace graphics;
 
 GameLayer::GameLayer(
 	Renderer2D& renderer,
+	TextureManager& textures,
 	ECManager& ecm,
 	PhysicsEngine2D& physics_engine,
 	EventDispatcher& event_dispatcher)
 	: Layer("GameLayer"),
 		m_renderer(renderer),
+	m_textures(textures),
 		m_ecm(ecm),
 		m_event_dispatcher(event_dispatcher),
 		m_physics_engine2D(physics_engine)
@@ -40,7 +42,7 @@ GameLayer::GameLayer(
 
 	player = ecm.create_entity();
 	ecm.add_component(player, Transform{
-			.position = glm::vec3(randPosition(generator), randPosition(generator), randPosition(generator)),
+			.position = glm::vec3(8.0f, 4.5f, 0.0f),
 			.rotation = glm::vec3(randRotation(generator), randRotation(generator), randRotation(generator)),
 			.scale = glm::vec3(scale, scale, scale)
 		});
@@ -48,18 +50,10 @@ GameLayer::GameLayer(
 			.velocity = glm::vec2(0),
 			.mass = 1.0f,
 		});
-	
-	// Branch <texture_component_migration> notes: 
-	// TextureManager should hold a key-value list for handle to path, to avoid duplicate texture submisson.
-	// TextureManager hold handle-path relation, while ECManager holds entity-handle relation.
-	// Question: TextureManager ? handle-path(+1) : path-handle.
-	
-	// TextureManager.create(path); --> returns a handle;
-	//ecm.add_component(player, Texture2D{
-	//		.handle // <-- Feed the returned handle to here
-	//	});
+	TexHandle player_text = textures.load("assets/Background/Blue.png");
+	ecm.add_component(player, Texture2D{ .handle = player_text });
 
-	glm::vec2 gravity = glm::vec2(0.0f, 1.0f);
+	glm::vec2 gravity = glm::vec2(0.0f, -1.0f);
 	m_physics_engine2D.apply_force(gravity, player);
 }
 
@@ -68,11 +62,21 @@ void GameLayer::on_update()
 	glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 	m_renderer.begin_scene({ m_camera.get_projection_view_mat(), m_light_pos });
 	m_camera.on_update();
+
+	// DRAW OBJECTS START
 	//m_renderer.draw_label("Hello World!", glm::vec2(4.5f, 8.0f), 0.025f, "assets/Fonts/Arial.ttf", glm::vec4(1.0f, 1.0f, 0.5f, 0.0f));
 	m_renderer.draw_rect(glm::vec2(2, 2), glm::vec2(2.0f, 2.0), glm::vec4(1, 1, 1, 1));
+
+	Transform& t = m_ecm.get_component<Transform>(player);
+	Texture2D& tex = m_ecm.get_component<Texture2D>(player);
+
+	glm::vec2 pos = { t.position.x, t.position.y };
+	glm::vec2 size = { t.scale.x, t.scale.y };
+	m_renderer.draw_sprite(pos, size, tex.handle, 0.0f, { 1,1,1,1 }, tex.uv_rect);
+	// DRAW OBJECTS END
+
 	m_renderer.end_scene();
 	m_physics_engine2D.update(player);
-	Transform t = m_ecm.get_component<Transform>(player);
 }
 
 bool GameLayer::on_mouse_moved()

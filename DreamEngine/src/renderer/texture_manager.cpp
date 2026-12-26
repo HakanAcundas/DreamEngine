@@ -1,5 +1,6 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
+#include <utils/log.hpp>
 #include <assert.h>
 #include <renderer/texture_manager.hpp>
 
@@ -31,8 +32,10 @@ TexHandle TextureManager::load(const std::string& path)
 	int w, h, channels;
 	uint8_t* data = stbi_load(path.c_str(), &w, &h, &channels, 4);
 	if (!data)
-		// TODO: Log "failed to texture:" + path.
+	{
+		DREAM_LOG_TAG_ERROR("TEXTURE", "Failed to load texture: {}", path);
 		return WHITE;
+	}
 
 	TexHandle handle = create(static_cast<unsigned int>(w), static_cast<unsigned int>(h), data);
 	stbi_image_free(data);

@@ -2,6 +2,7 @@
 
 #include <camera/camera.hpp>
 #include <scene/layer.hpp>
+#include <renderer/texture_manager.hpp>
 #include <renderer/renderer2D.hpp>
 #include <events/event_dispatcher.hpp>
 #include <physics/physics_engine2D.hpp>
@@ -13,9 +14,9 @@ using namespace graphics;
 class GameLayer : public Layer
 {
 public:
-	GameLayer() = default;
 	GameLayer(
 		Renderer2D& renderer,
+		TextureManager& textures,
 		ECManager& ecm,
 		PhysicsEngine2D& physics_engine,
 		EventDispatcher& event_dispatcher
@@ -30,6 +31,7 @@ public:
 
 private:
 	Renderer2D& m_renderer;
+	TextureManager& m_textures;
 	Camera m_camera;
 	ECManager& m_ecm;
 	EventDispatcher& m_event_dispatcher;
