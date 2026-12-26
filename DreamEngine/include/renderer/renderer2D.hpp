@@ -15,6 +15,7 @@
 using namespace dream::buffer;
 
 namespace dream { namespace graphics {
+	
 	// One vertex = one corner of a sprite quad
 	// 36 bytes total = stride
 	struct Vertex
@@ -26,18 +27,6 @@ namespace dream { namespace graphics {
 	};
 
 	static_assert(sizeof(Vertex) == 36, "Vertex layout changed: update set_sprite_layout");
-	
-	// Sprite descriptor
-	struct SpriteQuad
-	{
-		glm::vec2 position;								// center of sprite in world space
-		glm::vec2 size;										// width/height in world units
-		float rotation = 0.0f;						// radians, clockwise
-		glm::vec4 color = { 1,1,1,1 };		// tint, alpha
-		glm::vec4 uv_rect = { 0,0,1,1 };	// {u_min, v_min, u_max, v_max} — for sprite sheets
-		Texture2D* texture = nullptr;
-		int z_layer = 0;									// higher = drawn on top (sort before flush)
-	};
 
 	struct SceneData
 	{

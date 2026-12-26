@@ -5,7 +5,7 @@
 #include <vector>
 #include <unordered_map>
 #include <glad/glad.h>
-#include <ec/components/texture2d.hpp>  // TexHandle
+#include <renderer/texture_handle.hpp>
 
 struct TextureData
 {

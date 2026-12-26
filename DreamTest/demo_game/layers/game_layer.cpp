@@ -4,7 +4,7 @@
 #include <renderer/renderer2D.hpp>
 #include <ec/components/transform.hpp>
 #include <ec/components/rigid_body.hpp>
-#include <ec/components/texture2d.hpp>
+#include <ec/components/sprite.hpp>
 #include "game_layer.hpp"
 #include <utils/metric_utils.hpp>
 
@@ -29,7 +29,7 @@ GameLayer::GameLayer(
 
 	ecm.register_component<Transform>();
 	ecm.register_component<RigidBody>();
-	ecm.register_component<Texture2D>();
+	ecm.register_component<Sprite>();
 
 	std::default_random_engine generator;
 	std::uniform_real_distribution<float> randPosition(-100.0f, 100.0f);
@@ -51,7 +51,7 @@ GameLayer::GameLayer(
 			.mass = 1.0f,
 		});
 	TexHandle player_text = textures.load("assets/Background/Blue.png");
-	ecm.add_component(player, Texture2D{ .handle = player_text });
+	ecm.add_component(player, Sprite{ .handle = player_text });
 
 	glm::vec2 gravity = glm::vec2(0.0f, -1.0f);
 	m_physics_engine2D.apply_force(gravity, player);
@@ -68,7 +68,7 @@ void GameLayer::on_update()
 	m_renderer.draw_rect(glm::vec2(2, 2), glm::vec2(2.0f, 2.0), glm::vec4(1, 1, 1, 1));
 
 	Transform& t = m_ecm.get_component<Transform>(player);
-	Texture2D& tex = m_ecm.get_component<Texture2D>(player);
+	Sprite& tex = m_ecm.get_component<Sprite>(player);
 
 	glm::vec2 pos = { t.position.x, t.position.y };
 	glm::vec2 size = { t.scale.x, t.scale.y };
