@@ -63,14 +63,6 @@ GameLayer::GameLayer(
 	m_physics_engine2D.apply_force(gravity, player);
 }
 
-GameLayer::~GameLayer()
-{
-	for (int i = 0; i < m_entities.size(); i++)
-	{
-		delete & m_entities[i];
-	}
-}
-
 void GameLayer::on_update()
 {
 	glClearColor(0.0f, 0.0f, 0.0f, 1.0f);

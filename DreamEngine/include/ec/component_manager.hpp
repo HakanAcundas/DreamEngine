@@ -1,5 +1,6 @@
 #pragma once
 #include <memory>
+#include <typeindex>
 #include <assert.h>
 #include <unordered_map>
 #include <ec/entity.hpp>
@@ -13,7 +14,7 @@ public:
 	template<typename T>
 	void register_component()
 	{
-		const char* type_name = typeid(T).name();
+		std::type_index typeName = typeid(T);
 		assert(m_component_types.find(type_name) == m_component_types.end() && "Registering component type more than once.");
 
 		m_component_types.insert({ type_name, m_next_component_type });
@@ -25,7 +26,7 @@ public:
 	template<typename T>
 	ComponentType get_component_type()
 	{
-		const char* type_name = typeid(T).name();
+		std::type_index typeName = typeid(T);
 		assert(m_component_types.find(type_name) != m_component_types.end() && "Component not registered before use.");
 		return m_component_types[type_name];
 	}
@@ -60,14 +61,14 @@ public:
 	}
 
 private:
-	std::unordered_map<const char*, ComponentType> m_component_types{};
-	std::unordered_map<const char*, std::shared_ptr<IComponentArray>> m_component_arrays{};
+	std::unordered_map<std::type_index, ComponentType> m_component_types{};
+	std::unordered_map<std::type_index, std::shared_ptr<IComponentArray>> m_component_arrays{};
 	ComponentType m_next_component_type = 0;
 
 	template<typename T>
 	std::shared_ptr<ComponentArray<T>> get_component_array()
 	{
-		const char* typeName = typeid(T).name();
+		std::type_index typeName = typeid(T);
 
 		assert(m_component_types.find(typeName) != m_component_types.end() && "Component not registered before use.");
 

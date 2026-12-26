@@ -20,7 +20,6 @@ public:
 		PhysicsEngine2D& physics_engine,
 		EventDispatcher& event_dispatcher
 	);
-	~GameLayer();
 
 	void on_update() override;
 	bool on_key_pressed();
