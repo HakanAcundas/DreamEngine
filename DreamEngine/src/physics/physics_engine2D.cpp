@@ -2,7 +2,11 @@
 #include <ec/components/transform.hpp>
 #include <ec/components/rigid_body.hpp>
 
-PhysicsEngine2D::PhysicsEngine2D(ECManager& ecsm) : m_ecm(ecsm) { }
+PhysicsEngine2D::PhysicsEngine2D(ECManager& ecsm)
+	: m_ecm(ecsm)
+{
+	m_ecm.register_component<RigidBody>();
+}
 
 void PhysicsEngine2D::apply_force(glm::vec2& force, const Entity& entity)
 {

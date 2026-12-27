@@ -27,10 +27,6 @@ GameLayer::GameLayer(
 	m_camera = Camera(0.0f, 16.0f, 0.0f, 9.0f);
 	m_event_dispatcher.listen(EventType::MouseMovedEvent, std::bind(&Camera::on_event, m_camera, std::placeholders::_1));
 
-	ecm.register_component<Transform>();
-	ecm.register_component<RigidBody>();
-	ecm.register_component<Sprite>();
-
 	std::default_random_engine generator;
 	std::uniform_real_distribution<float> randPosition(-100.0f, 100.0f);
 	std::uniform_real_distribution<float> randRotation(0.0f, 3.0f);
@@ -55,6 +51,13 @@ GameLayer::GameLayer(
 
 	glm::vec2 gravity = glm::vec2(0.0f, -1.0f);
 	m_physics_engine2D.apply_force(gravity, player);
+
+	EntityQuery& q = ecm.create_query<Transform, Sprite>();
+	DREAM_LOG_TAG_INFO("TEST", "count: {}", q.entities().size());   // 1
+	ecm.remove_component<Sprite>(player);
+	DREAM_LOG_TAG_INFO("TEST", "count: {}", q.entities().size());   // 0
+	ecm.add_component(player, Sprite{ .handle = player_text });
+	DREAM_LOG_TAG_INFO("TEST", "count: {}", q.entities().size());   // 1
 }
 
 void GameLayer::on_update()

@@ -1,10 +1,12 @@
 #pragma once
 
-#include <memory>
 #include <ec/signature.hpp>
 #include <ec/entity.hpp>
 #include <ec/entity_manager.hpp>
+#include <ec/entity_query.hpp>
 #include <ec/component_manager.hpp>
+#include <memory>
+#include <vector>
 
 class ECManager
 {
@@ -24,6 +26,25 @@ public:
 	{
 		m_entity_manager->destroy_entity(entity);
 		m_component_manager->entity_destroyed(entity);
+		for (auto& query : m_queries)
+			query->on_entity_destroyed(entity);
+	}
+
+	template<typename... Ts>
+	EntityQuery& create_query()
+	{
+		Signature mask;
+		(mask.set(get_component_type<Ts>()), ...);
+		assert(mask.any() && "Query needs at least one component.");
+
+		m_queries.push_back(std::make_unique<EntityQuery>(mask));
+		EntityQuery& query = *m_queries.back();
+
+		// Now we query
+		for (Entity e = 0; e < MAX_ENTITIES; e++)
+			query.on_signature_changed(e, m_entity_manager->get_signature(e));
+
+		return query;
 	}
 
 	template<typename T>
@@ -39,6 +60,7 @@ public:
 		auto signature = m_entity_manager->get_signature(entity);
 		signature.set(m_component_manager->get_component_type<T>(), true);
 		m_entity_manager->set_signature(entity, signature);
+		notify_on_signature_change(entity, signature);
 	}
 
 	template<typename T>
@@ -48,6 +70,7 @@ public:
 		auto signature = m_entity_manager->get_signature(entity);
 		signature.set(m_component_manager->get_component_type<T>(), false);
 		m_entity_manager->set_signature(entity, signature);
+		notify_on_signature_change(entity, signature);
 	}
 
 	template<typename T>
@@ -69,6 +92,13 @@ public:
 	}
 
 private:
+	void notify_on_signature_change(Entity entity, Signature signature)
+	{
+		for (auto& query : m_queries)
+			query->on_signature_changed(entity, signature);
+	}
+
 	std::shared_ptr<EntityManager> m_entity_manager;
 	std::shared_ptr<ComponentManager> m_component_manager;
+	std::vector<std::unique_ptr<EntityQuery>> m_queries;
 };
