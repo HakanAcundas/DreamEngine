@@ -42,6 +42,15 @@ public:
 	}
 
 	template<typename T>
+	void remove_component(Entity entity)
+	{
+		m_component_manager->remove_component<T>(entity);
+		auto signature = m_entity_manager->get_signature(entity);
+		signature.set(m_component_manager->get_component_type<T>(), false);
+		m_entity_manager->set_signature(entity, signature);
+	}
+
+	template<typename T>
 	ComponentType get_component_type()
 	{
 		return m_component_manager->get_component_type<T>();
@@ -51,6 +60,12 @@ public:
 	T& get_component(Entity entity)
 	{
 		return m_component_manager->get_entity_component<T>(entity);
+	}
+
+	template<typename T>
+	bool has_component(Entity entity)
+	{
+		return m_entity_manager->get_signature(entity).test(m_component_manager->get_component_type<T>());
 	}
 
 private:
