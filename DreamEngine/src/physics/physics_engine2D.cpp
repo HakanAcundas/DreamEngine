@@ -2,7 +2,12 @@
 #include <ec/components/transform.hpp>
 #include <ec/components/rigid_body.hpp>
 
-PhysicsEngine2D::PhysicsEngine2D(ECManager& ecsm) : m_ecm(ecsm) { }
+PhysicsEngine2D::PhysicsEngine2D(ECManager& ecsm)
+	: m_ecm(ecsm)
+{
+	m_ecm.register_component<RigidBody>();
+	m_body_query = &ecsm.create_query<Transform, RigidBody>();
+}
 
 void PhysicsEngine2D::apply_force(glm::vec2& force, const Entity& entity)
 {
@@ -24,10 +29,12 @@ bool PhysicsEngine2D::check_collision(const Entity& a, const Entity& b, float ra
 	return distance.length() < (2 * radius);
 }
 
-void PhysicsEngine2D::update(const Entity& entity)
+void PhysicsEngine2D::update()
 {
-	Transform& transform = m_ecm.get_component<Transform>(entity);
-	RigidBody& rigidbody = m_ecm.get_component<RigidBody>(entity);
-
-	transform.position += glm::vec3(rigidbody.velocity.x, rigidbody.velocity.y, 0) * m_delta_time;
+	for (Entity e : m_body_query->entities())
+	{
+		Transform& t = m_ecm.get_component<Transform>(e);
+		RigidBody& r = m_ecm.get_component<RigidBody>(e);
+		t.position += glm::vec3(r.velocity.x, r.velocity.y, 0) * m_delta_time;
+	}
 }

@@ -3,10 +3,11 @@
 #include <camera/camera.hpp>
 #include <scene/layer.hpp>
 #include <renderer/texture_manager.hpp>
+#include <ec/ec_manager.hpp>
+#include <ec/entity_query.hpp>
 #include <renderer/renderer2D.hpp>
 #include <events/event_dispatcher.hpp>
 #include <physics/physics_engine2D.hpp>
-#include <ec/ec_manager.hpp>
 
 using namespace dream;
 using namespace graphics;
@@ -34,6 +35,7 @@ private:
 	TextureManager& m_textures;
 	Camera m_camera;
 	ECManager& m_ecm;
+	EntityQuery& m_sprite_query;
 	EventDispatcher& m_event_dispatcher;
 	PhysicsEngine2D& m_physics_engine2D;
 
