@@ -1,12 +1,11 @@
-#include <random>
-#include <string>
+#include "game_layer.hpp"
 #include <utils/log.hpp>
-#include <renderer/renderer2D.hpp>
 #include <ec/components/transform.hpp>
 #include <ec/components/rigid_body.hpp>
 #include <ec/components/sprite.hpp>
-#include "game_layer.hpp"
 #include <utils/metric_utils.hpp>
+#include <random>
+#include <string>
 
 using namespace dream;
 using namespace graphics;
@@ -19,8 +18,9 @@ GameLayer::GameLayer(
 	EventDispatcher& event_dispatcher)
 	: Layer("GameLayer"),
 		m_renderer(renderer),
-	m_textures(textures),
+		m_textures(textures),
 		m_ecm(ecm),
+		m_sprite_query(ecm.create_query<Transform, Sprite>()),
 		m_event_dispatcher(event_dispatcher),
 		m_physics_engine2D(physics_engine)
 {
@@ -51,13 +51,34 @@ GameLayer::GameLayer(
 
 	glm::vec2 gravity = glm::vec2(0.0f, -1.0f);
 	m_physics_engine2D.apply_force(gravity, player);
+	
+	// Add more entity
+	const char* colors[] = { "Green", "Pink", "Yellow" };
+	for (int i = 0; i < 3; i++)
+	{
+		Entity e = ecm.create_entity();
+		ecm.add_component(e, Transform{
+			.position = glm::vec3(3.0f + i * 4.0f, 7.5f, 0.0f),
+			.rotation = glm::quat(1, 0, 0, 0),
+			.scale = glm::vec3(1.5f)
+			});
 
-	EntityQuery& q = ecm.create_query<Transform, Sprite>();
-	DREAM_LOG_TAG_INFO("TEST", "count: {}", q.entities().size());   // 1
-	ecm.remove_component<Sprite>(player);
-	DREAM_LOG_TAG_INFO("TEST", "count: {}", q.entities().size());   // 0
-	ecm.add_component(player, Sprite{ .handle = player_text });
-	DREAM_LOG_TAG_INFO("TEST", "count: {}", q.entities().size());   // 1
+		std::string path = std::string("assets/Background/") + colors[i] + ".png";
+		ecm.add_component(e, Sprite { .handle = textures.load(path)});
+
+		// Add mass to only a one entity
+		if (i == 1)
+		{
+			ecm.add_component(e, RigidBody{ .mass = 1.0f });
+			m_physics_engine2D.apply_force(gravity, e);
+		}
+	}
+
+	Entity hidden = ecm.create_entity();
+	ecm.add_component(hidden, Transform{
+		.position = glm::vec3(8, 1, 0),
+		.rotation = glm::quat(1,0,0,0),
+		.scale = glm::vec3(1) });
 }
 
 void GameLayer::on_update()
@@ -68,18 +89,19 @@ void GameLayer::on_update()
 
 	// DRAW OBJECTS START
 	//m_renderer.draw_label("Hello World!", glm::vec2(4.5f, 8.0f), 0.025f, "assets/Fonts/Arial.ttf", glm::vec4(1.0f, 1.0f, 0.5f, 0.0f));
-	m_renderer.draw_rect(glm::vec2(2, 2), glm::vec2(2.0f, 2.0), glm::vec4(1, 1, 1, 1));
+	for (Entity e : m_sprite_query.entities())
+	{
+		Transform& t = m_ecm.get_component<Transform>(e);
+		Sprite& s = m_ecm.get_component<Sprite>(e);
 
-	Transform& t = m_ecm.get_component<Transform>(player);
-	Sprite& tex = m_ecm.get_component<Sprite>(player);
-
-	glm::vec2 pos = { t.position.x, t.position.y };
-	glm::vec2 size = { t.scale.x, t.scale.y };
-	m_renderer.draw_sprite(pos, size, tex.handle, 0.0f, { 1,1,1,1 }, tex.uv_rect);
+		glm::vec2 pos = { t.position.x, t.position.y };
+		glm::vec2 size = { t.scale.x, t.scale.y };
+		m_renderer.draw_sprite(pos, size, s.handle, 0.0f, { 1,1,1,1 }, s.uv_rect);
+	}
 	// DRAW OBJECTS END
 
+	m_physics_engine2D.update();
 	m_renderer.end_scene();
-	m_physics_engine2D.update(player);
 }
 
 bool GameLayer::on_mouse_moved()
