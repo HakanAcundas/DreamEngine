@@ -13,9 +13,15 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_TLS_VERIFY FALSE)
 
 option(DREAMENGINE_BUILD_TEST "Build test application." ON)
+option(DREAMENGINE_BUILD_UNIT_TESTS "Build unit tests." ON)
 
 # Add subdirectories
 add_subdirectory(DreamEngine)
 if (DREAMENGINE_BUILD_TEST)
     add_subdirectory(DreamTest)
+endif()
+
+if (DREAMENGINE_BUILD_UNIT_TESTS)
+    enable_testing()
+    add_subdirectory(DreamUnitTest)
 endif()

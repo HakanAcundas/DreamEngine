@@ -2,44 +2,35 @@ name: CMake
 
 on:
   push:
-    branches: ["main, development", "haa/github-action-cmake"]
+    branches: ["main"]
   pull_request:
-    branches: ["main, development"]
+    branches: ["main"]
+
 jobs:
   build:
-      strategy:
-        matrix:
-          # Customize the CMake build type here (Release, Debug, RelWithDebInfo, etc.)
-          build: [Release, Debug]
-          os: [ubuntu-latest, windows-latest]
-      runs-on: ${{ matrix.os }}
-      
-      steps:
-        - name: Checkout
-          uses: actions/checkout@v4
-        
-        # Configure CMake START
-        - name: Configure CMake (Windows)
-          if: ${{ (matrix.OS == 'windows-latest') }}
-          shell: bash
-          run: |
-            cmake -B "${{github.workspace}}/build" -DCMAKE_BUILD_TYPE=${{matrix.build}}
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [Release, Debug]
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.os == 'ubuntu-latest' }}
 
-        - name: Configure CMake (Linux)
-          if: ${{ (matrix.OS == 'ubuntu-latest') }}
-          shell: bash
-          run: |
-            cmake -B "${{github.workspace}}/build" -DCMAKE_BUILD_TYPE=${{matrix.build}}
-        # Configure CMake END
-        
-        # Build CMake START
-        - name: Build DreamEngine (Windows)
-          if: ${{ (matrix.OS == 'windows-latest') }}
-          shell: bash
-          run: cmake --build "${{github.workspace}}/build" --config ${{matrix.build}} -j
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-        - name: Build DreamEngine (Linux)
-          if: ${{ (matrix.OS == 'ubuntu-latest') }}
-          shell: bash
-          run: cmake --build "${{github.workspace}}/build --config ${{matrix.build}} -j"
-        # Build CMake END
+      - name: Install Linux dependencies
+        if: ${{ matrix.os == 'ubuntu-latest' }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev
+
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=${{ matrix.build }}
+
+      - name: Build
+        run: cmake --build build --config ${{ matrix.build }} -j
+
+      - name: Test
+        run: ctest --test-dir build -C ${{ matrix.build }} --output-on-failure

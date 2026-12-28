@@ -1,7 +1,8 @@
 #pragma once
 
-#include <unordered_map>
 #include <ec/entity.hpp>
+#include <array>
+#include <unordered_map>
 #include <assert.h>
 
 class IComponentArray
@@ -61,6 +62,11 @@ public:
 			// Remove the entity's component if it existed
 			remove_data(entity);
 		}
+	}
+
+	size_t size() const
+	{
+		return m_size;
 	}
 
 private:
