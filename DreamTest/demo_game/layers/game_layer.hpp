@@ -31,18 +31,27 @@ public:
 	void set_camera(Camera camera) { m_camera = camera; }
 
 private:
+	Entity make_box(glm::vec2 pos, const char* texture,
+		glm::vec2 velocity = { 0.0f, 0.0f }, float mass = 1.0f, float gravity_scale = 1.0f);
+	void respawn_if_fallen(Entity e, glm::vec2 start);
+
 	Renderer2D& m_renderer;
 	TextureManager& m_textures;
 	Camera m_camera;
 	ECManager& m_ecm;
 	EntityQuery& m_sprite_query;
+	EntityQuery& m_body_query;
 	EventDispatcher& m_event_dispatcher;
 	PhysicsEngine2D& m_physics_engine2D;
 
 	glm::mat4 m_projection_mat;
 	glm::vec2 m_light_pos = { 0.0f, 0.0f };
-
-	Entity player;
-	float scale;
 	const float dt = 0.1f;
+
+	// Entities
+	Entity m_heavy_box;
+	Entity m_light_box;
+
+	// Forces
+	glm::vec2 m_wind = { 4.0f, 0.0f };
 };

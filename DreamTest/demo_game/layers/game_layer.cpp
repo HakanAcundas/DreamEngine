@@ -21,64 +21,17 @@ GameLayer::GameLayer(
 		m_textures(textures),
 		m_ecm(ecm),
 		m_sprite_query(ecm.create_query<Transform, Sprite>()),
+		m_body_query(ecm.create_query<RigidBody>()),
 		m_event_dispatcher(event_dispatcher),
 		m_physics_engine2D(physics_engine)
 {
 	m_camera = Camera(0.0f, 16.0f, 0.0f, 9.0f);
 	m_event_dispatcher.listen(EventType::MouseMovedEvent, std::bind(&Camera::on_event, m_camera, std::placeholders::_1));
+	m_physics_engine2D.set_gravity({ 0.0f, -9.81f });
 
-	std::default_random_engine generator;
-	std::uniform_real_distribution<float> randPosition(-100.0f, 100.0f);
-	std::uniform_real_distribution<float> randRotation(0.0f, 3.0f);
-	std::uniform_real_distribution<float> randScale(3.0f, 5.0f);
-	std::uniform_real_distribution<float> randGravity(-10.0f, -1.0f);
-
-	float scale = randScale(generator);
-	const float dt = 0.1f;
-
-	player = ecm.create_entity();
-	ecm.add_component(player, Transform{
-			.position = glm::vec3(8.0f, 4.5f, 0.0f),
-			.rotation = glm::vec3(randRotation(generator), randRotation(generator), randRotation(generator)),
-			.scale = glm::vec3(scale, scale, scale)
-		});
-	ecm.add_component(player, RigidBody{
-			.velocity = glm::vec2(0),
-			.mass = 1.0f,
-		});
-	TexHandle player_text = textures.load("assets/Background/Blue.png");
-	ecm.add_component(player, Sprite{ .handle = player_text });
-
-	glm::vec2 gravity = glm::vec2(0.0f, -1.0f);
-	m_physics_engine2D.apply_force(gravity, player);
-	
-	// Add more entity
-	const char* colors[] = { "Green", "Pink", "Yellow" };
-	for (int i = 0; i < 3; i++)
-	{
-		Entity e = ecm.create_entity();
-		ecm.add_component(e, Transform{
-			.position = glm::vec3(3.0f + i * 4.0f, 7.5f, 0.0f),
-			.rotation = glm::quat(1, 0, 0, 0),
-			.scale = glm::vec3(1.5f)
-			});
-
-		std::string path = std::string("assets/Background/") + colors[i] + ".png";
-		ecm.add_component(e, Sprite { .handle = textures.load(path)});
-
-		// Add mass to only a one entity
-		if (i == 1)
-		{
-			ecm.add_component(e, RigidBody{ .mass = 1.0f });
-			m_physics_engine2D.apply_force(gravity, e);
-		}
-	}
-
-	Entity hidden = ecm.create_entity();
-	ecm.add_component(hidden, Transform{
-		.position = glm::vec3(8, 1, 0),
-		.rotation = glm::quat(1,0,0,0),
-		.scale = glm::vec3(1) });
+	// Set entitiy properties
+	m_heavy_box = make_box({ 1, 7 }, "assets/Background/Yellow.png", {0.0f, 0.0f}, 10.0f);
+	m_light_box = make_box({ 2.5, 7 }, "assets/Background/Blue.png");
 }
 
 void GameLayer::on_update()
@@ -100,7 +53,13 @@ void GameLayer::on_update()
 	}
 	// DRAW OBJECTS END
 
-	m_physics_engine2D.update();
+	// Apply force to all rigid body entities
+	for (Entity e : m_body_query.entities())
+		m_physics_engine2D.apply_force(m_wind, e);
+
+	// Out of boundry
+	respawn_if_fallen(m_heavy_box, { 1, 7 });
+	respawn_if_fallen(m_light_box, { 2.5f, 7 });
 	m_renderer.end_scene();
 }
 
@@ -112,4 +71,30 @@ bool GameLayer::on_mouse_moved()
 bool GameLayer::on_key_pressed()
 {
 	return true;
+}
+
+Entity GameLayer::make_box(glm::vec2 pos, const char* texture,
+	glm::vec2 velocity, float mass, float gravity_scale)
+{
+	Entity e = m_ecm.create_entity();
+	m_ecm.add_component(e, Transform 
+		{
+		.position = glm::vec3(pos, 0.0f),
+		.rotation = glm::quat(1, 0, 0, 0),
+		.scale = glm::vec3(1.0f)
+		});
+	m_ecm.add_component(e, Sprite{ .handle = m_textures.load(texture) });
+	m_ecm.add_component(e, RigidBody{ .velocity = velocity, .mass = mass, .gravity_scale = gravity_scale });
+
+	return e;
+}
+
+void GameLayer::respawn_if_fallen(Entity e, glm::vec2 start)
+{
+	Transform& t = m_ecm.get_component<Transform>(e);
+	if (t.position.y < -1.0f)
+	{
+		t.position = glm::vec3(start, 0.0f);
+		m_ecm.get_component<RigidBody>(e).velocity = glm::vec2(0.0f);
+	}
 }
