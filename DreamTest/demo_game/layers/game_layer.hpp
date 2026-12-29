@@ -27,6 +27,8 @@ public:
 	bool on_key_pressed();
 	bool on_mouse_moved();
 
+	Entity make_sprite_box(glm::vec2 pos, const char* texture);
+
 	// Getter & Setter
 	void set_camera(Camera camera) { m_camera = camera; }
 
@@ -41,8 +43,8 @@ private:
 
 	glm::mat4 m_projection_mat;
 	glm::vec2 m_light_pos = { 0.0f, 0.0f };
-
-	Entity player;
-	float scale;
 	const float dt = 0.1f;
+
+	// Entities
+	Entity m_physics_box;
 };

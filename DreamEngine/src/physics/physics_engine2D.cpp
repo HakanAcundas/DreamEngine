@@ -16,7 +16,8 @@ void PhysicsEngine2D::apply_force(glm::vec2& force, const Entity& entity)
 	RigidBody& rb = m_ecm.get_component<RigidBody>(entity);
 	float mass = rb.mass;
 	glm::vec2 acc = force / mass;
-	rb.velocity += acc * m_delta_time;
+	// Temporary fix.
+	rb.velocity += acc * FIXED_DT;
 }
 
 bool PhysicsEngine2D::check_collision(const Entity& a, const Entity& b)
@@ -37,12 +38,25 @@ bool PhysicsEngine2D::check_collision(const Entity& a, const Entity& b)
 	return distance.x < limit.x && distance.y < limit.y;
 }
 
-void PhysicsEngine2D::update()
+void PhysicsEngine2D::update(float dt)
+{
+	m_accumulator += dt;
+	if (m_accumulator > MAX_ACCUMULATED)
+		m_accumulator = MAX_ACCUMULATED;
+
+	while (m_accumulator >= FIXED_DT)
+	{
+		step(FIXED_DT);
+		m_accumulator -= FIXED_DT;
+	}
+}
+
+void PhysicsEngine2D::step(float dt)
 {
 	for (Entity e : m_body_query->entities())
 	{
 		Transform& t = m_ecm.get_component<Transform>(e);
 		RigidBody& r = m_ecm.get_component<RigidBody>(e);
-		t.position += glm::vec3(r.velocity.x, r.velocity.y, 0) * m_delta_time;
+		t.position += glm::vec3(r.velocity.x, r.velocity.y, 0) * dt;
 	}
 }

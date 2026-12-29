@@ -56,8 +56,14 @@ namespace dream
 
 	void Application::run()
 	{
+		double last_time = glfwGetTime();	
 		while (!glfwWindowShouldClose(m_window->get_glfw_window()))
 		{
+			double now = glfwGetTime();
+			float dt = static_cast<float>(now - last_time);
+			last_time = now;
+			m_physics_engine->update(dt);
+
 			m_window->clear();
 			for (auto layer : m_layers)
 				layer->on_update();

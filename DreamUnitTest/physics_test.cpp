@@ -105,3 +105,60 @@ TEST_F(PhysicsTest, OffsetIsUsed)
   Entity b = make_box({ 5.0f, 0.0f });
   EXPECT_TRUE(physics->check_collision(a, b));
 }
+
+TEST_F(PhysicsTest, LessThanOneStepDoesNotMove)
+{
+  Entity e = make_body({ 0, 0 });
+  ecm.get_component<RigidBody>(e).velocity = { 1.0f, 0.0f };
+
+  physics->update(PhysicsEngine2D::FIXED_DT * 0.5f);
+
+  EXPECT_EQ(ecm.get_component<Transform>(e).position.x, 0.0f);
+}
+
+TEST_F(PhysicsTest, AccumulatedTimeEventuallySteps)
+{
+  Entity e = make_body({ 0, 0 });
+  ecm.get_component<RigidBody>(e).velocity = { 1.0f, 0.0f };
+
+  physics->update(PhysicsEngine2D::FIXED_DT * 0.5f); // half a step: accumulator half full
+  EXPECT_EQ(ecm.get_component<Transform>(e).position.x, 0.0f);   // no movement yet
+
+  physics->update(PhysicsEngine2D::FIXED_DT * 0.5f); // another half: accumulator full
+  EXPECT_FLOAT_EQ(ecm.get_component<Transform>(e).position.x, PhysicsEngine2D::FIXED_DT);
+}
+
+TEST_F(PhysicsTest, SameSpeedAt60And144Hz)
+{
+  Entity e = make_body({ 0, 0 });
+  ecm.get_component<RigidBody>(e).velocity = { 1.0f, 0.0f };
+
+  for (int i = 0; i < 144; ++i) // one second at 144 Hz
+    physics->update(1.0f / 144.0f);
+
+  // Allow one step of error: float sums may leave the last step for the next frame
+  EXPECT_NEAR(ecm.get_component<Transform>(e).position.x, 1.0f, PhysicsEngine2D::FIXED_DT * 1.5f);
+}
+
+TEST_F(PhysicsTest, SlowFramesStillCatchUp)
+{
+  Entity e = make_body({ 0, 0 });
+  ecm.get_component<RigidBody>(e).velocity = { 1.0f, 0.0f };
+
+  for (int i = 0; i < 30; ++i) // second at 30 FPS (two steps per frame)
+    physics->update(1.0f / 30.0f);
+
+  EXPECT_NEAR(ecm.get_component<Transform>(e).position.x, 1.0f, PhysicsEngine2D::FIXED_DT * 1.5f);
+}
+
+TEST_F(PhysicsTest, HugeDtIsClamped)
+{
+  Entity e = make_body({ 0, 0 });
+  ecm.get_component<RigidBody>(e).velocity = { 1.0f, 0.0f };
+
+  physics->update(10.0f); // the game froze for 10 seconds
+
+  // Clamped to MAX_ACCUMULATED, so the body moves 0.25 units instead of 10
+  EXPECT_NEAR(ecm.get_component<Transform>(e).position.x,
+    PhysicsEngine2D::MAX_ACCUMULATED, PhysicsEngine2D::FIXED_DT * 1.5f);
+}

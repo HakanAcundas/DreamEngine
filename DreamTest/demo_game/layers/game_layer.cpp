@@ -34,51 +34,10 @@ GameLayer::GameLayer(
 	std::uniform_real_distribution<float> randGravity(-10.0f, -1.0f);
 
 	float scale = randScale(generator);
-	const float dt = 0.1f;
-
-	player = ecm.create_entity();
-	ecm.add_component(player, Transform{
-			.position = glm::vec3(8.0f, 4.5f, 0.0f),
-			.rotation = glm::vec3(randRotation(generator), randRotation(generator), randRotation(generator)),
-			.scale = glm::vec3(scale, scale, scale)
-		});
-	ecm.add_component(player, RigidBody{
-			.velocity = glm::vec2(0),
-			.mass = 1.0f,
-		});
-	TexHandle player_text = textures.load("assets/Background/Blue.png");
-	ecm.add_component(player, Sprite{ .handle = player_text });
-
 	glm::vec2 gravity = glm::vec2(0.0f, -1.0f);
-	m_physics_engine2D.apply_force(gravity, player);
-	
-	// Add more entity
-	const char* colors[] = { "Green", "Pink", "Yellow" };
-	for (int i = 0; i < 3; i++)
-	{
-		Entity e = ecm.create_entity();
-		ecm.add_component(e, Transform{
-			.position = glm::vec3(3.0f + i * 4.0f, 7.5f, 0.0f),
-			.rotation = glm::quat(1, 0, 0, 0),
-			.scale = glm::vec3(1.5f)
-			});
 
-		std::string path = std::string("assets/Background/") + colors[i] + ".png";
-		ecm.add_component(e, Sprite { .handle = textures.load(path)});
-
-		// Add mass to only a one entity
-		if (i == 1)
-		{
-			ecm.add_component(e, RigidBody{ .mass = 1.0f });
-			m_physics_engine2D.apply_force(gravity, e);
-		}
-	}
-
-	Entity hidden = ecm.create_entity();
-	ecm.add_component(hidden, Transform{
-		.position = glm::vec3(8, 1, 0),
-		.rotation = glm::quat(1,0,0,0),
-		.scale = glm::vec3(1) });
+	m_physics_box = make_sprite_box({ 0, 7 }, "assets/Background/Yellow.png");
+	m_ecm.add_component(m_physics_box, RigidBody{ .velocity = { 2.0f, 0.0f } });
 }
 
 void GameLayer::on_update()
@@ -100,7 +59,9 @@ void GameLayer::on_update()
 	}
 	// DRAW OBJECTS END
 
-	m_physics_engine2D.update();
+	Transform& t = m_ecm.get_component<Transform>(m_physics_box);
+	if (t.position.x > 17.0f)
+		t.position.x = -1.0f;
 	m_renderer.end_scene();
 }
 
@@ -113,3 +74,18 @@ bool GameLayer::on_key_pressed()
 {
 	return true;
 }
+
+Entity GameLayer::make_sprite_box(glm::vec2 pos, const char* texture)
+{
+	Entity e = m_ecm.create_entity();
+	m_ecm.add_component(e, Transform 
+		{
+		.position = glm::vec3(pos, 0.0f),
+		.rotation = glm::quat(1, 0, 0, 0),
+		.scale = glm::vec3(1.0f)
+		});
+	m_ecm.add_component(e, Sprite{ .handle = m_textures.load(texture) });
+	
+	return e;
+}
+
