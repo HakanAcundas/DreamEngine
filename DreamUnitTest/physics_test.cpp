@@ -17,14 +17,14 @@ protected:
     physics = std::make_unique<PhysicsEngine2D>(ecm);
   }
 
-  Entity make_body(glm::vec2 pos, float mass = 1.0f)
+  Entity make_body(glm::vec2 pos, float mass = 1.0f, float gravity_scale = 1.0f)
   {
     Entity e = ecm.create_entity();
     ecm.add_component(e, Transform{
       .position = glm::vec3(pos, 0.0f),
       .rotation = glm::quat(1, 0, 0, 0),
       .scale = glm::vec3(1.0f) });
-    ecm.add_component(e, RigidBody{ .mass = mass });
+    ecm.add_component(e, RigidBody{ .mass = mass, .gravity_scale = gravity_scale });
 
     return e;
   }
@@ -60,7 +60,7 @@ TEST_F(PhysicsTest, ApplyForceOnDefaultBodyGivesFiniteVelocity)
 
   glm::vec2 force{ 0.0f, -10.0f };
   physics->apply_force(force, e);
-
+  physics->update(PhysicsEngine2D::FIXED_DT);
   EXPECT_TRUE(std::isfinite(ecm.get_component<RigidBody>(e).velocity.y));
 }
 
@@ -161,4 +161,92 @@ TEST_F(PhysicsTest, HugeDtIsClamped)
   // Clamped to MAX_ACCUMULATED, so the body moves 0.25 units instead of 10
   EXPECT_NEAR(ecm.get_component<Transform>(e).position.x,
     PhysicsEngine2D::MAX_ACCUMULATED, PhysicsEngine2D::FIXED_DT * 1.5f);
+}
+
+TEST_F(PhysicsTest, NoGravityByDefault)
+{
+  EXPECT_EQ(physics->get_gravity().x, 0.0f);
+  EXPECT_EQ(physics->get_gravity().y, 0.0f);
+}
+
+TEST_F(PhysicsTest, GravityIgnoresMass)
+{
+  physics->set_gravity({0.0f, -10.0f});
+  Entity light = make_body({0, 0}, 1.0f);
+  Entity heavy = make_body({5, 0}, 10.0f);
+
+  physics->update(PhysicsEngine2D::FIXED_DT);
+
+  EXPECT_FLOAT_EQ(ecm.get_component<RigidBody>(light).velocity.y,
+                  ecm.get_component<RigidBody>(heavy).velocity.y);
+}
+
+TEST_F(PhysicsTest, GravityPullsDown)
+{
+  physics->set_gravity({ 0.0f, -10.0f });
+  Entity e = make_body({ 0, 0 }, 1.0f);
+  physics->update(PhysicsEngine2D::FIXED_DT);
+  RigidBody rb = ecm.get_component<RigidBody>(e);
+
+  EXPECT_FLOAT_EQ(rb.velocity.y, -10 * PhysicsEngine2D::FIXED_DT);
+}
+
+TEST_F(PhysicsTest, GravityScaleZeroIgnoresGravity)
+{
+  physics->set_gravity({ 0.0f, -10.0f });
+  Entity e = make_body({ 0, 0 }, 1.0f, 0.0f);
+  physics->update(PhysicsEngine2D::FIXED_DT);
+  RigidBody rb = ecm.get_component<RigidBody>(e);
+
+  EXPECT_FLOAT_EQ(rb.velocity.y, 0.0f);
+}
+
+TEST_F(PhysicsTest, ForceDependsOnMass)
+{
+  Entity e = make_body({ 0, 0 }, 2.0f);
+  glm::vec2 force_push { 10.0f, 0.0f };
+  physics->apply_force(force_push, e);
+  physics->update(PhysicsEngine2D::FIXED_DT);
+  RigidBody rb = ecm.get_component<RigidBody>(e);
+
+  EXPECT_FLOAT_EQ(rb.velocity.x, 5 * PhysicsEngine2D::FIXED_DT);
+}
+
+TEST_F(PhysicsTest, ForceIsClearedAfterUpdate)
+{
+  Entity e = make_body({ 0, 0 }, 1.0f);
+  glm::vec2 force_push { 10.0f, 0.0f };
+  physics->apply_force(force_push, e);
+  physics->update(PhysicsEngine2D::FIXED_DT);
+
+  // Save the veloctiy before second update
+  glm::vec2 velocity_stamp = ecm.get_component<RigidBody>(e).velocity;
+  physics->update(PhysicsEngine2D::FIXED_DT);
+
+  RigidBody rb = ecm.get_component<RigidBody>(e);
+  EXPECT_FLOAT_EQ(rb.velocity.x, velocity_stamp.x);
+}
+
+TEST_F(PhysicsTest, ImpulseChangesVelocityImmediately)
+{
+  Entity e = make_body({ 0, 0 }, 1.0f);
+  glm::vec2 impulse_push { 10.0f, 0.0f };
+  physics->apply_impulse(impulse_push, e);
+  RigidBody rb = ecm.get_component<RigidBody>(e);
+
+  EXPECT_FLOAT_EQ(rb.velocity.x, 10.0f);
+}
+
+TEST_F(PhysicsTest, FallingSpeedsUp)
+{
+  physics->set_gravity({ 0.0f, -10.0f });
+  Entity e = make_body({ 0, 0 }, 1.0f);
+
+  for (int i = 0; i < 60; i++)
+    physics->update(PhysicsEngine2D::FIXED_DT);
+
+  Transform t = ecm.get_component<Transform>(e);
+  RigidBody rb = ecm.get_component<RigidBody>(e);
+  EXPECT_NEAR(t.position.y, -5.0f, 0.1f);
+  EXPECT_NEAR(rb.velocity.y, -10.0f, 0.1f);
 }

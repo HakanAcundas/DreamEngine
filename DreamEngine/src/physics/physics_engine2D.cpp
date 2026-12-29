@@ -11,13 +11,15 @@ PhysicsEngine2D::PhysicsEngine2D(ECManager& ecsm)
 	m_body_query = &ecsm.create_query<Transform, RigidBody>();
 }
 
-void PhysicsEngine2D::apply_force(glm::vec2& force, const Entity& entity)
+void PhysicsEngine2D::apply_force(const glm::vec2& force, const Entity& entity)
+{
+	m_ecm.get_component<RigidBody>(entity).force += force; // only accumulate
+}
+
+void PhysicsEngine2D::apply_impulse(const glm::vec2& impulse, const Entity& entity)
 {
 	RigidBody& rb = m_ecm.get_component<RigidBody>(entity);
-	float mass = rb.mass;
-	glm::vec2 acc = force / mass;
-	// Temporary fix.
-	rb.velocity += acc * FIXED_DT;
+	rb.velocity += impulse / rb.mass; // takes effect immediately
 }
 
 bool PhysicsEngine2D::check_collision(const Entity& a, const Entity& b)
@@ -49,6 +51,10 @@ void PhysicsEngine2D::update(float dt)
 		step(FIXED_DT);
 		m_accumulator -= FIXED_DT;
 	}
+
+	// Clear forces once per frame, after all steps
+	for (Entity e : m_body_query->entities())
+		m_ecm.get_component<RigidBody>(e).force = glm::vec2(0.0f);
 }
 
 void PhysicsEngine2D::step(float dt)
@@ -56,7 +62,10 @@ void PhysicsEngine2D::step(float dt)
 	for (Entity e : m_body_query->entities())
 	{
 		Transform& t = m_ecm.get_component<Transform>(e);
-		RigidBody& r = m_ecm.get_component<RigidBody>(e);
-		t.position += glm::vec3(r.velocity.x, r.velocity.y, 0) * dt;
+		RigidBody& rb = m_ecm.get_component<RigidBody>(e);
+
+		glm::vec2 acceleration = (rb.force / rb.mass) + (m_gravity * rb.gravity_scale);
+		rb.velocity += acceleration * dt;
+		t.position += glm::vec3(rb.velocity.x, rb.velocity.y, 0) * dt;
 	}
 }
