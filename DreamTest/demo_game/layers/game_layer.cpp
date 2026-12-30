@@ -1,5 +1,6 @@
 #include "game_layer.hpp"
 #include <utils/log.hpp>
+#include <ec/components/box_collider.hpp>
 #include <ec/components/transform.hpp>
 #include <ec/components/rigid_body.hpp>
 #include <ec/components/sprite.hpp>
@@ -32,6 +33,9 @@ GameLayer::GameLayer(
 	// Set entitiy properties
 	m_heavy_box = make_box({ 1, 7 }, "assets/Background/Yellow.png", {0.0f, 0.0f}, 10.0f);
 	m_light_box = make_box({ 2.5, 7 }, "assets/Background/Blue.png");
+	m_wall_left = make_static({ 0.5f, 0.5f }, { 1, 16 }, "assets/Background/Brown.png");
+  m_wall_right = make_static({ 15.5f, 3 }, { 1, 16 }, "assets/Background/Brown.png");
+	m_ground = make_static({ 8, 0.5f }, { 16, 1 }, "assets/Background/Gray.png");
 }
 
 void GameLayer::on_update()
@@ -85,6 +89,22 @@ Entity GameLayer::make_box(glm::vec2 pos, const char* texture,
 		});
 	m_ecm.add_component(e, Sprite{ .handle = m_textures.load(texture) });
 	m_ecm.add_component(e, RigidBody{ .velocity = velocity, .mass = mass, .gravity_scale = gravity_scale });
+	m_ecm.add_component(e, BoxCollider{});
+
+	return e;
+}
+
+Entity GameLayer::make_static(glm::vec2 pos, glm::vec2 size, const char* texture)
+{
+	Entity e = m_ecm.create_entity();
+	m_ecm.add_component(e, Transform
+		{
+		.position = glm::vec3(pos, 0.0f),
+		.rotation = glm::quat(1, 0, 0, 0),
+		.scale = glm::vec3(size, 1.0f)
+		});
+	m_ecm.add_component(e, Sprite{ .handle = m_textures.load(texture) });
+	m_ecm.add_component(e, BoxCollider{ .half_size = size * 0.5f });
 
 	return e;
 }

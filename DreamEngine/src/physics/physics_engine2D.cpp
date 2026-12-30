@@ -3,12 +3,14 @@
 #include <ec/components/transform.hpp>
 #include <ec/components/rigid_body.hpp>
 
-PhysicsEngine2D::PhysicsEngine2D(ECManager& ecsm)
-	: m_ecm(ecsm)
+PhysicsEngine2D::PhysicsEngine2D(ECManager& ecm)
+	: m_ecm(ecm)
 {
 	m_ecm.register_component<RigidBody>();
 	m_ecm.register_component<BoxCollider>();
-	m_body_query = &ecsm.create_query<Transform, RigidBody>();
+	m_body_query = &ecm.create_query<Transform, RigidBody>();
+	m_dynamic_query = &ecm.create_query<Transform, RigidBody, BoxCollider>();
+	m_collider_query = &ecm.create_query<Transform, BoxCollider>();
 }
 
 void PhysicsEngine2D::apply_force(const glm::vec2& force, const Entity& entity)
@@ -24,20 +26,46 @@ void PhysicsEngine2D::apply_impulse(const glm::vec2& impulse, const Entity& enti
 
 bool PhysicsEngine2D::check_collision(const Entity& a, const Entity& b)
 {
-	Transform& at = m_ecm.get_component<Transform>(a);
-	Transform& bt = m_ecm.get_component<Transform>(b);
-	glm::vec2 apos = glm::vec2(at.position.x, at.position.y);
-	glm::vec2 bpos = glm::vec2(bt.position.x, bt.position.y);
+	glm::vec2 pen = penetration(a, b);
+	return pen.x > 0.0f && pen.y > 0.0f;
+}
 
-	BoxCollider& abc = m_ecm.get_component<BoxCollider>(a);
-	BoxCollider& bbc = m_ecm.get_component<BoxCollider>(b);
-	glm::vec2 a_center = apos + abc.offset;
-	glm::vec2 b_center = bpos + bbc.offset;
+void PhysicsEngine2D::resolve_collisions()
+{
+	for (Entity d : m_dynamic_query->entities())
+	{
+		Transform& t = m_ecm.get_component<Transform>(d);
+		RigidBody& rb = m_ecm.get_component<RigidBody>(d);
+		rb.grounded = false;
 
-	glm::vec2 distance = glm::abs(a_center - b_center);
-	glm::vec2 limit = abc.half_size + bbc.half_size;
+		for (Entity s : m_collider_query->entities())
+		{
+			if (s == d || m_ecm.has_component<RigidBody>(s))
+				continue;
 
-	return distance.x < limit.x && distance.y < limit.y;
+			glm::vec2 pen = penetration(d, s);
+			if (pen.x <= 0.0f || pen.y <= 0.0f) // No collision
+				continue;
+
+			glm::vec2 dir = center(d) - center(s);
+			if (pen.x < pen.y)
+			{
+				float push = (dir.x < 0.0f) ? -pen.x : pen.x;
+				t.position.x += push;
+				if (push * rb.velocity.x < 0.0f)
+					rb.velocity.x = 0.0f;
+			}
+			else
+			{
+				float push = (dir.y < 0.0f) ? -pen.y : pen.y;
+				t.position.y += push;
+				if (push * rb.velocity.y < 0.0f)
+					rb.velocity.y = 0.0f;
+				if (push > 0.0f)
+					rb.grounded = true;
+			}
+		}
+	}
 }
 
 void PhysicsEngine2D::update(float dt)
@@ -68,4 +96,22 @@ void PhysicsEngine2D::step(float dt)
 		rb.velocity += acceleration * dt;
 		t.position += glm::vec3(rb.velocity.x, rb.velocity.y, 0) * dt;
 	}
+	resolve_collisions();
+}
+
+glm::vec2 PhysicsEngine2D::center(Entity e)
+{
+	const Transform& t = m_ecm.get_component<Transform>(e);
+	const BoxCollider& c = m_ecm.get_component<BoxCollider>(e);
+	return glm::vec2(t.position) + c.offset;
+}
+
+glm::vec2 PhysicsEngine2D::penetration(Entity a, Entity b)
+{
+	const BoxCollider& ac = m_ecm.get_component<BoxCollider>(a);
+	const BoxCollider& bc = m_ecm.get_component<BoxCollider>(b);
+
+	glm::vec2 distance = glm::abs(center(a) - center(b));
+	glm::vec2 limit = ac.half_size + bc.half_size;
+	return limit - distance;
 }

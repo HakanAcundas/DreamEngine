@@ -42,6 +42,13 @@ protected:
     return e;
   }
 
+  Entity make_dynamic_box(glm::vec2 pos)
+  {
+    Entity e = make_box(pos);
+    ecm.add_component(e, RigidBody{});
+    return e;
+  }
+
   ECManager ecm;
   std::unique_ptr<PhysicsEngine2D> physics;
 };
@@ -249,4 +256,96 @@ TEST_F(PhysicsTest, FallingSpeedsUp)
   RigidBody rb = ecm.get_component<RigidBody>(e);
   EXPECT_NEAR(t.position.y, -5.0f, 0.1f);
   EXPECT_NEAR(rb.velocity.y, -10.0f, 0.1f);
+}
+
+TEST_F(PhysicsTest, FallsOntoGroundAndStops)
+{
+  physics->set_gravity({ 0.0f, -10.0f });
+  make_box({ 0, 0 }, { 5.0f, 0.5f });
+  Entity box = make_dynamic_box({ 0, 3 });
+
+  for (int i = 0; i < 120; ++i)
+    physics->update(PhysicsEngine2D::FIXED_DT);
+
+  EXPECT_NEAR(ecm.get_component<Transform>(box).position.y, 1.0f, 0.01f);
+  EXPECT_FLOAT_EQ(ecm.get_component<RigidBody>(box).velocity.y, 0.0f);
+}
+
+TEST_F(PhysicsTest, GroundedWhenResting)
+{
+  physics->set_gravity({ 0.0f, -10.0f });
+  make_box({ 0, 0 }, { 5.0f, 0.5f });
+  Entity box = make_dynamic_box({ 0, 3 });
+
+  for (int i = 0; i < 120; ++i)
+    physics->update(PhysicsEngine2D::FIXED_DT);
+
+  // The box was pushed up by the ground, so it stands on something
+  EXPECT_TRUE(ecm.get_component<RigidBody>(box).grounded);
+}
+
+TEST_F(PhysicsTest, NotGroundedInAir)
+{
+  physics->set_gravity({ 0.0f, -10.0f });
+  Entity box = make_dynamic_box({ 0, 3 });
+
+  physics->update(PhysicsEngine2D::FIXED_DT);
+
+  EXPECT_FALSE(ecm.get_component<RigidBody>(box).grounded);
+}
+
+TEST_F(PhysicsTest, WallStopsHorizontalMovement)
+{
+  make_box({ 3, 0 }, { 0.5f, 5.0f }); // wall: left edge at x = 2.5
+  Entity box = make_dynamic_box({ 0, 0 });
+  ecm.get_component<RigidBody>(box).velocity = { 5.0f, 0.0f };
+
+  for (int i = 0; i < 60; ++i)
+    physics->update(PhysicsEngine2D::FIXED_DT);
+
+  EXPECT_NEAR(ecm.get_component<Transform>(box).position.x, 2.0f, 0.01f);
+  EXPECT_FLOAT_EQ(ecm.get_component<RigidBody>(box).velocity.x, 0.0f);
+}
+
+TEST_F(PhysicsTest, CeilingIsNotGround)
+{
+  make_box({ 0, 3 }, { 5.0f, 0.5f }); // ceiling: bottom edge at y = 2.5
+  Entity box = make_dynamic_box({ 0, 0 });
+  ecm.get_component<RigidBody>(box).velocity = { 0.0f, 5.0f };
+
+  for (int i = 0; i < 60; ++i)
+    physics->update(PhysicsEngine2D::FIXED_DT);
+
+  // Stopped under the ceiling: 2.5 - 0.5 = 2.0
+  EXPECT_NEAR(ecm.get_component<Transform>(box).position.y, 2.0f, 0.01f);
+  // Pushed down, not up, so this is not "standing on" something
+  EXPECT_FALSE(ecm.get_component<RigidBody>(box).grounded);
+}
+
+TEST_F(PhysicsTest, StaticBodyDoesNotMove)
+{
+  physics->set_gravity({ 0.0f, -10.0f });
+  Entity ground = make_box({ 0, 0 }, { 5.0f, 0.5f });
+  make_dynamic_box({ 0, 3 });
+
+  for (int i = 0; i < 120; ++i)
+    physics->update(PhysicsEngine2D::FIXED_DT);
+
+  // No RigidBody means static: the box lands on it, but it never moves
+  glm::vec3 pos = ecm.get_component<Transform>(ground).position;
+  EXPECT_FLOAT_EQ(pos.x, 0.0f);
+  EXPECT_FLOAT_EQ(pos.y, 0.0f);
+}
+
+TEST_F(PhysicsTest, BodyWithoutColliderPassesThrough)
+{
+  physics->set_gravity({ 0.0f, -10.0f });
+  make_box({ 0, 0 }, { 5.0f, 0.5f });
+  Entity ghost = make_body({ 0, 3 });
+
+  for (int i = 0; i < 120; ++i)
+    physics->update(PhysicsEngine2D::FIXED_DT);
+
+  // Without a collider nothing stops it, so it falls through the ground
+  EXPECT_LT(ecm.get_component<Transform>(ghost).position.y, 0.0f);
 }

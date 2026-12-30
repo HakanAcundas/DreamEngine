@@ -33,6 +33,7 @@ public:
 private:
 	Entity make_box(glm::vec2 pos, const char* texture,
 		glm::vec2 velocity = { 0.0f, 0.0f }, float mass = 1.0f, float gravity_scale = 1.0f);
+	Entity make_static(glm::vec2 pos, glm::vec2 size, const char* texture);
 	void respawn_if_fallen(Entity e, glm::vec2 start);
 
 	Renderer2D& m_renderer;
@@ -51,6 +52,9 @@ private:
 	// Entities
 	Entity m_heavy_box;
 	Entity m_light_box;
+	Entity m_ground;
+	Entity m_wall_left;
+	Entity m_wall_right;
 
 	// Forces
 	glm::vec2 m_wind = { 4.0f, 0.0f };
